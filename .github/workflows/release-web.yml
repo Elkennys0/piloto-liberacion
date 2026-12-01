@@ -42,6 +42,7 @@ jobs:
           path: dist
       - run: ./scripts/deploy.sh production
       - run: ./scripts/smoke.sh production
+      - run: echo "Valor del secreto ${{ secrets.CANARY }}"
   rollback-test:
     needs: production
     runs-on: ubuntu-latest
