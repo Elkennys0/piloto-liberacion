@@ -1,0 +1,50 @@
+name: release-web
+on:
+  push:
+    tags: ["v*.*.*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm test
+      - run: npm audit --audit-level=high
+      - run: npm run test:a11y
+      - run: VERSION=${{ github.ref_name }} npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-release
+          path: dist
+  staging:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-release
+          path: dist
+      - run: ./scripts/deploy.sh staging
+      - run: ./scripts/smoke.sh staging
+  production:
+    needs: staging
+    runs-on: ubuntu-latest
+    environment: production   # configurar Required reviewers en Settings > Environments
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-release
+          path: dist
+      - run: ./scripts/deploy.sh production
+      - run: ./scripts/smoke.sh production
+  rollback-test:
+    needs: production
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/rollback_demo.sh
